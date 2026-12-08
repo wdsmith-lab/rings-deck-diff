@@ -36,8 +36,10 @@ class DeckData:
 class MigrationOutput:
     deck1: DeckData
     deck2: DeckData
+    cards_common_slots: Counter
     cards_to_remove_slots: Counter
     cards_to_add_slots: Counter
+    card_map_common: Dict[str, CardData]
     card_map_to_remove: Dict[str, CardData]
     card_map_to_add: Dict[str, CardData]
     card_name_width: int
@@ -47,6 +49,13 @@ class MigrationOutput:
             f"\n{Color.CLR_CYN}=== MIGRATION PATH FROM {self.deck1.deck_id} "
             f"(\"{self.deck1.name}\") to {self.deck2.deck_id} "
             f"(\"{self.deck2.name}\") ==={Color.CLR_RST}"
+        )
+        output += self._format_card_changes(
+            "[*] CARDS IN COMMON BETWEEN DECKS",
+            "Common",
+            Color.CLR_CYN,
+            self.cards_common_slots,
+            self.card_map_common,
         )
         output += self._format_card_changes(
             "[-] CARDS TO REMOVE FROM DECK 1",
@@ -196,8 +205,10 @@ def main():
     # Returns 0 if the dictionary is completely empty
     card_name_longest_length: int = max((len(card.name) for card in card_map_full.values()), default=0)
 
+    cards_common_slots: Counter = deck1.slots & deck2.slots
     cards_to_add_slots: Counter = deck2.slots - deck1.slots
     cards_to_remove_slots: Counter = deck1.slots - deck2.slots
+    card_map_common: Dict[str, CardData] = {k: v for k, v in card_map_full.items() if k in cards_common_slots}
     card_map_to_add: Dict[str, CardData] = {k: v for k, v in card_map_full.items() if k in cards_to_add_slots}
     card_map_to_remove: Dict[str, CardData] = {k: v for k, v in card_map_full.items() if k in cards_to_remove_slots}
 
@@ -206,14 +217,17 @@ def main():
 
     # TODO: Allow for multiple sorting methods, e.g. by name, by sphere, by type, etc.
     # For now, sort by sphere, then by type, then by name
+    card_map_common = dict(sorted(card_map_common.items(), key=lambda item: (item[1].sphere_name, item[1].type, item[1].name)))
     card_map_to_add = dict(sorted(card_map_to_add.items(), key=lambda item: (item[1].sphere_name, item[1].type, item[1].name)))
     card_map_to_remove = dict(sorted(card_map_to_remove.items(), key=lambda item: (item[1].sphere_name, item[1].type, item[1].name)))
 
     migration_output = MigrationOutput(
         deck1,
         deck2,
+        cards_common_slots,
         cards_to_remove_slots,
         cards_to_add_slots,
+        card_map_common,
         card_map_to_remove,
         card_map_to_add,
         card_name_longest_length,
